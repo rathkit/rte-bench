@@ -1,7 +1,10 @@
-// How much heap a document takes. One load measured once gives one of two figures about a megabyte apart: the first load of a size also
-// brings what the engine builds for the code that runs (whose amount depends on when its background compiling finishes), and now and then a
-// later load reads low as well. So the first load is a warm-up, three later ones are measured, and the largest counts. Run to run on one
-// build, that figure moved by 0.2% or less at 5,000 and 10,000 paragraphs, where one first load moved by 10 to 16% (local container, 24 runs).
+// How much heap a document takes. Measured once, over the first load of each size, the figure for one build read two values about a megabyte
+// apart (in CI at 5,000 paragraphs, in a local container at 10,000, where 24 runs moved by 10 to 16%). So the first load is a warm-up, three
+// later ones are measured, and the largest counts. In the local container (24 runs of each of two builds) that moved by 0.2% or less at 5,000
+// and 10,000 paragraphs. On CI runners (three gate runs) 5,000 read the same every time and 10,000 moved by up to 2.6%; 1,000 still reads one
+// of two values 0.2 MB apart, which is under the 300 KB floor in compare.mjs.
+// Why a reading has two values is not established. The engine's settings change which one comes up, and they are left as a browser has them.
+// What the first load leaves behind after the editor is emptied (0.5 to 1.0 MB, more for a larger document) is not part of this figure.
 //   heap()   the bytes in use after a forced collection
 //   load()   puts the document into the empty editor
 //   clear()  empties the editor
