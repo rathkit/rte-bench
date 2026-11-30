@@ -54,3 +54,10 @@ test("into replaces only what is between the markers", () => {
   assert.equal(into(doc, "new"), `before\n${BEGIN}\n\nnew\n\n${END}\nafter\n`);
   assert.throws(() => into("no markers", "x"), /needs/);
 });
+
+test("what a first load leaves behind is reported when the result has it, and left out when it does not", () => {
+  assert.doesNotMatch(report(result()), /left behind/);
+  const r = result();
+  Object.assign(r.results.mem, { firstLoadLeft1000Bytes: 504072, firstLoadLeft5000Bytes: 785896, firstLoadLeft10000Bytes: 1000928, firstLoadLeft20000Bytes: 1400000 });
+  assert.match(report(r), /left behind after the editor is emptied: 0\.50 MB \(1,000 paragraphs\), 0\.79 MB \(5,000\), 1\.00 MB \(10,000\) and 1\.40 MB \(20,000\)/);
+});

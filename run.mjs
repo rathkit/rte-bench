@@ -10,7 +10,7 @@ import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import os from "node:os";
 import { join } from "node:path";
 import { overBudget } from "./budgets.mjs";
-import { documentBytes } from "./memory.mjs";
+import { documentFigures } from "./memory.mjs";
 
 const args = process.argv.slice(2);
 const flag = (name) => args.includes(name);
@@ -242,7 +242,7 @@ if (!quick || flag("--low-memory") || flag("--low-memory-only")) {
   if (flag("--low-memory-only")) { await browser.close(); server?.kill(); if (out) writeFileSync(out, `${JSON.stringify({ ...meta, mode: "low-memory", results }, null, 2)}\n`); process.exit(0); }
 }
 
-// --- memory: the heap after a forced collection, for an empty page, for each size of document (memory.mjs), and per undo level.
+// --- memory: the heap after a forced collection, for an empty page, for each size of document and what its first load leaves behind (memory.mjs), and per undo level.
 {
   const t = await fresh();
   const client = await t.context.newCDPSession(t.page);
@@ -253,7 +253,9 @@ if (!quick || flag("--low-memory") || flag("--low-memory-only")) {
   for (const n of plan.paragraphs) {
     const clear = () => t.page.evaluate(`(() => { ${helpers} ed.setHtml(""); })()`);
     const load = () => t.page.evaluate(`(() => { ${helpers} ed.setHtml(doc(${n})); })()`);
-    mem[`document${n}Bytes`] = await documentBytes({ heap, load, clear });
+    const { document, left } = await documentFigures({ heap, load, clear });
+    mem[`document${n}Bytes`] = document;
+    mem[`firstLoadLeft${n}Bytes`] = left;
     if (n === 5000) {
       await load();
       const withDoc = await heap();

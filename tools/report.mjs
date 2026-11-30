@@ -62,6 +62,9 @@ export function report(result) {
   out.push("");
   const e = r.mem;
   out.push(`Memory: empty page ${mb(e.emptyPageBytes, 2)} MB; a document adds ${mb(e.document1000Bytes, 2)} MB (1,000 paragraphs), ${mb(e.document5000Bytes, 2)} MB (5,000), ${mb(e.document10000Bytes, 1)} MB (10,000) and ${mb(e.document20000Bytes, 1)} MB (20,000); one undo step adds ${mb(e.perUndoLevelBytes, 2)} MB, ${e.perUndoLevelPercent.toFixed(2)}% of the 5,000-paragraph document.`);
+  if (e.firstLoadLeft1000Bytes !== undefined) {
+    out.push(`Also from the first load of each size, left behind after the editor is emptied: ${mb(e.firstLoadLeft1000Bytes, 2)} MB (1,000 paragraphs), ${mb(e.firstLoadLeft5000Bytes, 2)} MB (5,000), ${mb(e.firstLoadLeft10000Bytes, 2)} MB (10,000) and ${mb(e.firstLoadLeft20000Bytes, 2)} MB (20,000), with the sizes taken in turn on one page.`);
+  }
   return out.join("\n");
 }
 
