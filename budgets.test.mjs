@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { test } from "node:test";
-import { overBudget } from "./budgets.mjs";
+import { overBudget, overBudgetInEvery } from "./budgets.mjs";
 
 const { budgets } = JSON.parse(readFileSync(new URL("./fixtures/budgets.json", import.meta.url), "utf8"));
 const stat = (median, p95 = median) => ({ n: 30, median, p95, min: median, max: p95 });
@@ -36,4 +36,22 @@ test("every budget names a figure the harness produces", () => {
     assert.ok(["p95", "median", "value"].includes(s));
     assert.ok(typeof max === "number" && max >= 0);
   }
+});
+
+test("a figure over its budget in one run but within it in the other passes the gate; over in both fails", () => {
+  const run = (p95) => ({ p1000: { typeMiddle: stat(1, p95) } });
+  assert.deepEqual(overBudgetInEvery([run(40), run(4)], budgets, 3), []);
+  assert.deepEqual(overBudgetInEvery([run(4), run(40)], budgets, 3), []);
+  const both = overBudgetInEvery([run(40), run(30)], budgets, 3);
+  assert.equal(both.length, 1);
+  assert.match(both[0], /^p1000\.typeMiddle: 30\.00 ms is over the budget of 15 ms/);
+  assert.equal(overBudgetInEvery([run(40)], budgets, 3).length, 1, "one run behaves as before");
+});
+
+test("each figure is judged on its own across the runs", () => {
+  const a = { p1000: { typeMiddle: stat(1, 40) }, cold: { ready: stat(900, 900) } };
+  const b = { p1000: { typeMiddle: stat(1, 4) }, cold: { ready: stat(900, 900) } };
+  const over = overBudgetInEvery([a, b], budgets, 1);
+  assert.equal(over.length, 1);
+  assert.match(over[0], /^cold\.ready/);
 });

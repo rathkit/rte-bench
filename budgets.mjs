@@ -13,3 +13,13 @@ export function overBudget(results, budgets, scale = 1) {
   }
   return over;
 }
+
+// The gate measures the change twice. A figure is over its budget only when it is over in every one of those runs, so one run slowed by a
+// busy shared runner does not fail a change that is within its budget the other time (the same rule compare.mjs uses: the lower figure counts).
+//   overBudgetInEvery([results, results, ...], budgets, scale) -> the sentences of the last run for the figures over in all of them
+export function overBudgetInEvery(runs, budgets, scale = 1) {
+  const lists = runs.map((r) => overBudget(r, budgets, scale));
+  const name = (sentence) => sentence.slice(0, sentence.indexOf(":"));
+  const last = lists[lists.length - 1] ?? [];
+  return last.filter((sentence) => lists.every((list) => list.some((s) => name(s) === name(sentence))));
+}

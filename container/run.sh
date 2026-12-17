@@ -75,12 +75,16 @@ case $mode in
     [ -n "$base" ] && [ -n "$limits" ] || { echo "run.sh gate: --base DIR and --limits DIR are required" >&2; exit 2; }
     cls="${GATE_CLASS:-unstated}"
     launch base "$base" --quick --report-only --class "$cls" --results "/results/$stamp-base-1.json" > /dev/null
-    launch head "$rte" --quick --scale "$scale" --limits /limits --class "$cls" --results "/results/$stamp-head-1.json"
+    launch head "$rte" --quick --report-only --class "$cls" --results "/results/$stamp-head-1.json"
     launch base "$base" --quick --report-only --class "$cls" --results "/results/$stamp-base-2.json" > /dev/null
     launch head "$rte" --quick --report-only --class "$cls" --results "/results/$stamp-head-2.json" > /dev/null
-    # The comparison needs no browser; it runs in the same image, on the results folder.
-    "$engine" run --rm --network none --cap-drop ALL "${user[@]}" -v "$here/results":/results:ro -v "$limits":/limits:ro --entrypoint node "$image" \
-      /bench/compare.mjs "/results/$stamp-base-1.json,/results/$stamp-base-2.json" "/results/$stamp-head-1.json,/results/$stamp-head-2.json" --accepted /limits/accepted.json
+    # The budgets and the comparison need no browser; they run in the same image, on the results folder. A figure is over its budget only when it
+    # is over in both runs of the change (one run slowed by a busy runner does not fail it); both checks run, so the output shows each.
+    status=0
+    check() { "$engine" run --rm --network none --cap-drop ALL "${user[@]}" -v "$here/results":/results:ro -v "$limits":/limits:ro --entrypoint node "$image" "$@"; }
+    check /bench/gate-budgets.mjs "/results/$stamp-head-1.json,/results/$stamp-head-2.json" --limits /limits --scale "$scale" || status=1
+    check /bench/compare.mjs "/results/$stamp-base-1.json,/results/$stamp-base-2.json" "/results/$stamp-head-1.json,/results/$stamp-head-2.json" --accepted /limits/accepted.json || status=1
+    exit $status
     ;;
   *) echo "run.sh: unknown mode $mode" >&2; exit 2 ;;
 esac
