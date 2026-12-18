@@ -61,3 +61,10 @@ test("what a first load leaves behind is reported when the result has it, and le
   Object.assign(r.results.mem, { firstLoadLeft1000Bytes: 504072, firstLoadLeft5000Bytes: 785896, firstLoadLeft10000Bytes: 1000928, firstLoadLeft20000Bytes: 1400000 });
   assert.match(report(r), /left behind after the editor is emptied: 0\.50 MB \(1,000 paragraphs\), 0\.79 MB \(5,000\), 1\.00 MB \(10,000\) and 1\.40 MB \(20,000\)/);
 });
+
+test("the very large document line is there only when the run measured it", () => {
+  const r = result();
+  assert.doesNotMatch(report(r), /very large document/);
+  r.results.p50000 = { load: s(980, 1100), scrollStep: s(400, 450), typeMiddle: s(21.6, 30), enter: s(25, 40) };
+  assert.match(report(r), /A very large document, 50,000 paragraphs: load 980 \/ 1100, one wheel step .* 400 \/ 450, type in the middle 21\.6 \/ 30\.0, Enter in the middle 25\.0 \/ 40\.0\./);
+});

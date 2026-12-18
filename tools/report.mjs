@@ -40,6 +40,11 @@ export function report(result) {
   out.push(`| Type in one cell | ${tcols.map((c) => pair(r[`t${c}`].type)).join(" | ")} |`);
   out.push(`| Other cells redrawn | ${tcols.map((c) => r[`t${c}`].redrawn).join(" | ")} |`);
   out.push("");
+  if (r.p50000) {
+    const v = r.p50000;
+    out.push(`A very large document, 50,000 paragraphs: load ${pair(v.load)}, one wheel step of scrolling (2,000 px, to the second frame after it) ${pair(v.scrollStep)}, type in the middle ${pair(v.typeMiddle)}, Enter in the middle ${pair(v.enter)}.`);
+    out.push("");
+  }
   for (const rate of [4, 6]) {
     if (!r[`p1000@${rate}x`]) continue;
     out.push(`CPU ${rate}x slower: typing in the middle of 1,000 / 5,000 paragraphs ${slow("p1000", "typeMiddle", rate)} and ${slow("p5000", "typeMiddle", rate)}; loading them ${slow("p1000", "load", rate)} and ${slow("p5000", "load", rate)}; typing in a cell of 500 / 5,000 cells ${slow("t500", "type", rate)} and ${slow("t5000", "type", rate)}.`);

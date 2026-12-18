@@ -48,8 +48,8 @@ if (!base) {
 }
 
 const plan = quick
-  ? { runs: 8, paragraphs: [1000, 5000, 10000], tables: [[50, 10], [100, 50]], coldRuns: 3, throttle: [1], depth: 60, markdownRuns: 3 }
-  : { runs: 30, paragraphs: [1000, 5000, 10000, 20000], tables: [[50, 10], [100, 50], [200, 100]], coldRuns: 10, throttle: [1, 4, 6], depth: 200, markdownRuns: 10 };
+  ? { runs: 8, large: { runs: 5, steps: 10 }, paragraphs: [1000, 5000, 10000], tables: [[50, 10], [100, 50]], coldRuns: 3, throttle: [1], depth: 60, markdownRuns: 3 }
+  : { runs: 30, large: { runs: 15, steps: 30 }, paragraphs: [1000, 5000, 10000, 20000], tables: [[50, 10], [100, 50], [200, 100]], coldRuns: 10, throttle: [1, 4, 6], depth: 200, markdownRuns: 10 };
 
 // Budgets (when --limits is given): a figure over one fails the run. A quick run on a shared runner widens them with --scale.
 const budgets = limitsDir ? JSON.parse(readFileSync(join(limitsDir, "budgets.json"), "utf8")).budgets : undefined;
@@ -170,7 +170,8 @@ const helpers = `
   const el = document.getElementById("ed"), ed = window.__editor;
   const time = (fn) => { const s = performance.now(); fn(); el.getBoundingClientRect(); return performance.now() - s; };
   const input = (inputType, data) => () => el.dispatchEvent(new InputEvent("beforeinput", { inputType, data, bubbles: true, cancelable: true }));
-  const at = (k, offset) => window.__conf.select({ start: "p:nth-child(" + k + ")", so: offset, eo: offset });
+  // Block k (counting from 1) and a character offset in it, by its place in the document model, so the document's own markup (flat or grouped) is not assumed.
+  const at = (k, offset) => { const pos = { path: [k - 1], offset }; const r = ed.rangeFor(pos, pos); ed.selectDom(r.startContainer, r.startOffset, r.startContainer, r.startOffset); };
   const para = (i) => "<p>Paragraph " + i + " has <strong>bold words</strong>, some <em>emphasis</em> and a <a href=\\"https://example.com/" + i + "\\">link</a> in about ninety characters.</p>";
   const doc = (n) => Array.from({ length: n }, (_, i) => para(i)).join("");
   const series = (runs, prepare, command) => { const xs = []; for (let i = 0; i < runs; i++) { prepare(i); xs.push(time(command)); } return xs; };
@@ -216,6 +217,39 @@ async function table(page, rows, cols) {
     return o;
   })()`);
 }
+
+// --- a very large document: 50,000 paragraphs. Load, one wheel step of scrolling (2,000 px, the page painted after it), typing in the middle, Enter.
+// Each is a series of its own runs (plan.large), fewer than the smaller documents because one load alone takes about a second.
+async function veryLarge() {
+  const t = await fresh();
+  const n = 50000, { runs, steps } = plan.large;
+  const o = await t.page.evaluate(`(() => {
+    ${helpers}
+    const runs = ${runs}, n = ${n}, o = {};
+    const html = doc(n);
+    ed.setHtml(html);
+    o.load = series(runs, () => {}, () => ed.setHtml(html));
+    o.typeMiddle = series(runs * 2, () => at(Math.floor(n / 2), 3), input("insertText", "x"));
+    o.enter = series(runs * 2, () => at(Math.floor(n / 2), 3), input("insertParagraph"));
+    return o;
+  })()`);
+  // Scrolling is driven by wheel events from outside the page, so the browser's own scroller and painting are in the figure; the time is
+  // from the wheel event to the second animation frame after it.
+  await t.page.evaluate(`(() => { ${helpers} ed.setHtml(doc(${n})); window.scrollTo(0, 0); })()`);
+  await t.page.mouse.move(400, 300);
+  const frames = () => t.page.evaluate("new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r)))");
+  await frames();
+  const scroll = [];
+  for (let i = 0; i < steps; i++) {
+    const started = performance.now();
+    await t.page.mouse.wheel(0, 2000);
+    await frames();
+    scroll.push(performance.now() - started);
+  }
+  await t.context.close();
+  return { ...Object.fromEntries(Object.entries(o).map(([k, v]) => [k, stat(v)])), scrollStep: stat(scroll) };
+}
+results[`p50000`] = await veryLarge();
 
 for (const rate of plan.throttle) {
   const t = await fresh();
